@@ -716,9 +716,74 @@ public class MainActivity extends AppCompatActivity {
                 // init
                 final ArrayList<String> args = new ArrayList<>();
                 //args.add("-vvv");
-                args.add("--network-caching=1500");
+                args.add("--network-caching=2000"); // 1500
                 args.add("--file-caching=1000");
                 args.add("--live-caching=1500");
+
+                //! MPEG-H part2/HEVC (H.265)
+                // changing stream format: MPEG-H part2/HEVC (H.265) <-> H264 - MPEG-4 AVC (part 10)
+                //
+                // issue: infinite loop
+                // libvlc demux: Changing stream format MP4 -> TS
+                // libvlc demux: Ending demuxer stream. [needrestart]
+                // libvlc demux: Changing stream format TS -> MP4
+                // libvlc demux: Ending demuxer stream. [needrestart]
+                // libvlc demux: Fragment sequence discontinuity detected 7664 != 0
+                //
+                //
+                // libvlc demux: Changing stream format MP4 -> TS
+                // libvlc demux: Ending demuxer stream. [needrestart]
+                // libvlc demux: libdvbpsi error (PSI decoder): TS discontinuity (received 1, expected 15) for PID 0
+                // ...
+                // @0#4(BLAST Consumer)4](id:754500000004,api:0,p:-1,c:30021) cancelBuffer: BufferQueue has no connected producer
+                //
+                //
+                // Check list:
+                // 1. Supporting HEVC:
+                //  ...
+                //  libvlc decoder device: Cannot load libcuda.so.1  <--- ignorable
+                //  ...
+                //  state->set(ALLOCATING)
+                //  allocate(c2.mtk.hevc.decoder)
+                //  Available Codec2 services: "default" "default0" "software"
+                //  setting up 'default' as default (vendor) store
+                //  Created component [c2.mtk.hevc.decoder]
+                //  [c2.mtk.hevc.decoder] state->set(ALLOCATED)
+                //  ...
+                //  // HEVC supported and running
+                //  [c2.mtk.hevc.decoder] state->set(STARTING)
+                //  [c2.mtk.hevc.decoder] state->set(RUNNING)
+                //  [c2.mtk.hevc.decoder] state->set(FLUSHED)
+                //  [c2.mtk.hevc.decoder] state->set(RESUMING)
+                //  [c2.mtk.hevc.decoder] state->set(RUNNING)
+                //
+                // 2. infinite loop
+                //  libvlc demux: Changing stream format MP4 -> TS
+                //  libvlc demux: Ending demuxer stream. [needrestart]
+                //  libvlc demux: Changing stream format TS -> MP4
+                //  libvlc demux: Ending demuxer stream. [needrestart]
+                //  libvlc demux: Fragment sequence discontinuity detected 7664 != 0
+                //  ... repeat Changing stream format ...
+                //  MP4 -> TS -> restart -> TS -> MP4 -> restart -> MP4 -> TS ...
+                //
+                //
+                // ignore TS discontinuity
+                args.add("--no-ts-cc-check");
+                // fixed ABR(Adaptive Bitrate Streaming), prevent automatic switching
+                args.add("--adaptive-logic=highest");
+                // added: --adaptive-logic=highest
+                //  ignore some errors
+                //  http generic: local stream 3 error: Cancellation (0x8)
+                //  libvlc demux: libdvbpsi error (PSI decoder): TS discontinuity ...
+                //
+                // fixed width, height
+                //args.add("--adaptive-maxwidth=1920");
+                //args.add("--adaptive-maxheight=1080");
+                //
+                args.add("--http-reconnect");
+                //args.add("--http-user-agent=Mozilla/5.0");
+                args.add("--drop-late-frames");
+                args.add("--skip-frames");
 
 
                 //! FIXME:
@@ -753,7 +818,7 @@ public class MainActivity extends AppCompatActivity {
                     media = new Media(mLibVLC, m_uri_stream);
                 }
 
-                //media.setHWDecoderEnabled(true, false);
+                media.setHWDecoderEnabled(true, false);
 
                 mMediaPlayer.setMedia( media );
                 media.release();
